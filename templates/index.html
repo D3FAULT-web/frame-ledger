@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Frame Ledger · Sandbox review</title>
+<script defer src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.13"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.6/dist/htmx.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.min.js"></script>
+<style>
+body{background:#081320;color:#e6effb;font:16px system-ui;margin:auto;max-width:1060px;padding:5vw}
+section{background:#102235;border:1px solid #294156;border-radius:18px;padding:24px;margin:22px 0}
+button,label{display:inline-block;cursor:pointer;background:#77e8ce;color:#071921;border-radius:9px;padding:11px 18px;margin:6px 4px 6px 0;font-weight:650}
+button:disabled{opacity:.5}label{background:#d7e8ff}small,summary{color:#91c6df}summary{cursor:pointer}
+details{border-top:1px solid #294156;padding:14px 0;overflow-wrap:anywhere}
+h1{font-size:clamp(38px,7vw,76px);font-weight:650;letter-spacing:-.05em}h2{font-size:22px;margin-bottom:14px}
+</style>
+</head>
+<body>
+<header class="flex justify-between flex-wrap gap-3"><small>DOM / SANDBOX REVIEW</small>
+<small hx-get="/activity" hx-trigger="load, every 2s">Local session</small></header>
+<h1>Frame Ledger</h1>
+<p>Compare declared iframe permissions across two builds.</p>
+<section>
+<button id="demo">Run simulation</button>
+<label>Choose JSONL<input id="file" type="file" accept=".jsonl,.ndjson" hidden></label>
+<button disabled id="save">Export JSON</button>
+<p><small>Use sanitized snapshots only. This interface loads CDN scripts. Use the CLI for private data.</small></p>
+</section>
+<p role="status" id="status">Ready for up to 128 pairs · 1 MiB maximum</p>
+<section hidden id="panel">
+<h2 id="totals"></h2><div style="height:210px"><canvas id="plot" aria-label="Slots by state"></canvas></div>
+<button id="filter">Only reviews</button><div id="rows"></div>
+</section>
+<script>
+const el=id=>document.getElementById(id);
+let report, chart, reviews=false;
+function draw(){
+ const box=el('rows'); box.replaceChildren();
+ el('filter').textContent=reviews?'Show all':'Only reviews';
+ const describe=g=>g===null?'Absent sandbox or frame':g.join(', ')||'Sandbox with no grants';
+ for(const page of report.results) for(const slot of page.slots){
+  if(reviews&&!slot.review)continue;
+  const line=document.createElement('details'), title=document.createElement('summary');
+  title.textContent=[page.page,slot.slot,slot.state].join('  /  ');
+  if(slot.review)title.style.color='#ffc881';
+  line.append(title,'Before · '+describe(slot.before),document.createElement('br'),'After · '+describe(slot.after));
+  box.append(line);
+ }
+ if(!box.childElementCount)box.textContent='No matching slots.';
+}
+async function run(file){
+ el('panel').hidden=true; el('save').disabled=true;
+ el('demo').disabled=el('file').disabled=true; el('status').textContent='Comparing snapshots…';
+ try{
+  if(file&&file.size>1048576)throw Error('Batch exceeds 1 MiB');
+  const response=await fetch(file?'/scan':'/scan?simulate_mode=true',{method:'POST',headers:{'Content-Type':'application/x-ndjson'},body:file||null});
+  const data=await response.json(); if(!response.ok)throw Error(data.detail);
+  report=data; reviews=false;
+  el('status').textContent=(file?'Local file':'Simulation')+' · Batch '+data.digest.slice(0,12);
+  el('totals').textContent=data.pages+' pages · '+data.slots+' slots · '+data.reviews+' reviews';
+  el('save').disabled=false; el('panel').hidden=false; draw();
+  if(chart)chart.destroy();
+  el('plot').parentElement.hidden=!window.Chart;
+  if(window.Chart)chart=new Chart(el('plot'),{type:'bar',data:{labels:Object.keys(data.counts),datasets:[{data:Object.values(data.counts),backgroundColor:'#77e8ce',borderRadius:6}]},options:{maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#cee5ff'}},y:{beginAtZero:true,ticks:{precision:0,color:'#cee5ff'}}}}});
+ }catch(error){el('status').textContent=error.message}
+ finally{el('file').value='';el('demo').disabled=el('file').disabled=false}
+}
+el('demo').onclick=()=>run(null);
+el('file').onchange=e=>{if(e.target.files.length)run(e.target.files[0])};
+el('filter').onclick=()=>{reviews=!reviews;draw()};
+el('save').onclick=()=>{
+ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
+ a.download='frame-ledger.json'; a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+</script>
+</body></html>

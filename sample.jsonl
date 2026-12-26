@@ -1,0 +1,4 @@
+{"page": "page-1", "before": "<iframe data-slot=\"preview\" sandbox=\"\"></iframe>", "after": "<iframe data-slot=\"preview\" sandbox=\"allow-forms\"></iframe>"}
+{"page": "page-2", "before": "<iframe data-slot=\"preview\" sandbox=\"allow-scripts\"></iframe>", "after": "<iframe data-slot=\"preview\"></iframe>"}
+{"page": "page-3", "before": "<iframe data-slot=\"preview\" sandbox=\"allow-forms\"></iframe>", "after": "<iframe data-slot=\"preview\" sandbox=\"\"></iframe>"}
+{"page": "page-4", "before": "<iframe data-slot=\"preview\" sandbox=\"allow-scripts\"></iframe>", "after": "<iframe data-slot=\"preview\" sandbox=\"ALLOW-SCRIPTS\"></iframe>"}
